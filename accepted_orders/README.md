@@ -1,7 +1,8 @@
 # FoodApp Partner API — Accepted Orders v2 i Fetch Menu
 
-**Verzija dokumenta:** 1.5 (2026-11-14): popust košarice (§5.2, §5.5): stavka `promo_cart`, polja `item_discount`, `cart_discount`, `cart_discount_rate`; `tax_list` na sniženom iznosu
-**Prethodna verzija:** 1.4 (2026-11-14): push statusa `pending`, `rejected`, `timed_out` (§4, §5.1), polja `rejected_at` i `reject_reason`; `canceled` uklonjen iz §4
+**Verzija dokumenta:** 1.6 (2026-11-14): Fetch Menu izdvojen u [fetch_menu/README.md](../fetch_menu/README.md) (§7)
+**Prethodna verzija:** 1.5 (2026-11-14): popust košarice (§5.2, §5.5): stavka `promo_cart`, polja `item_discount`, `cart_discount`, `cart_discount_rate`; `tax_list` na sniženom iznosu
+**Ranija verzija:** 1.4 (2026-11-14): push statusa `pending`, `rejected`, `timed_out` (§4, §5.1), polja `rejected_at` i `reject_reason`; `canceled` uklonjen iz §4
 **Kompatibilnost:** GloriaFood Accepted Orders API v2 + Fetch Menu API v2
 **Namjena:** partnerski sustavi (call centar, POS, ERP) koji zaprimaju online narudžbe restorana s FoodApp platforme
 **Status:** u pripremi — specifikacija je konačna, endpointi se puštaju u rad po dogovoru s partnerom. Pristup dobiva partner po restoranu, uz ključeve koje izdaje FoodApp.
@@ -472,16 +473,7 @@ Glf-Api-Version: 2
 Accept: application/json
 ```
 
-Odgovor je GF Fetch Menu v2 oblik:
-
-| Razina | Polja |
-|---|---|
-| Jelovnik | `id`, `restaurant_id`, `currency`, `categories[]` |
-| Kategorija | `id`, `name`, `description`, `sort`, `active`, `items[]`, `groups[]` |
-| Jelo | `id`, `name`, `description`, `price`, `sort`, `active`, `is_out_of_stock`, `tags`, `sizes[]`, `groups[]`, `extras` |
-| Veličina | `id`, `name`, `price` (**razlika** na cijenu jela, ne apsolutna), `default`, `groups[]` |
-| Grupa opcija | `id`, `name`, `required`, `allow_quantity`, `force_min`, `force_max`, `options[]` |
-| Opcija | `id`, `name`, `price`, `default`, `is_out_of_stock` |
+Odgovor je GF Fetch Menu v2 oblik. Cijela specifikacija (polja, greške, primjer, razlike u odnosu na GloriaFood) je u [fetch_menu/README.md](../fetch_menu/README.md).
 
 - `item.id` = `items[].type_id` u narudžbi; `size.id` / `option.id` = `options[].type_id`.
 - ID-jevi su FoodApp ID-jevi, **nisu** isti kao na GloriaFoodu. Ako mapirate po ID-u, nakon prelaska ponovo dohvatite jelovnik. Mapiranje po nazivu radi bez promjena.
