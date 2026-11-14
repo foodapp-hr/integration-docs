@@ -1,6 +1,7 @@
 # FoodApp Partner API — Accepted Orders v2 i Fetch Menu
 
-**Verzija dokumenta:** 1.3 (2026-11-14): §5 usklađen sa stvarnim v2 payloadom (`fulfill_at`, stavke, `tax_list`); kodovi razloga (§4.2); ID-jevi jela (§7, §9)
+**Verzija dokumenta:** 1.4 (2026-11-14): push statusa `pending`, `rejected`, `timed_out` (§4, §5.1), polja `rejected_at` i `reject_reason`; `canceled` uklonjen iz §4
+**Prethodna verzija:** 1.3 (2026-11-14): §5 usklađen sa stvarnim v2 payloadom (`fulfill_at`, stavke, `tax_list`); kodovi razloga (§4.2); ID-jevi jela (§7, §9)
 **Kompatibilnost:** GloriaFood Accepted Orders API v2 + Fetch Menu API v2
 **Namjena:** partnerski sustavi (call centar, POS, ERP) koji zaprimaju online narudžbe restorana s FoodApp platforme
 **Status:** u pripremi — specifikacija je konačna, endpointi se puštaju u rad po dogovoru s partnerom. Pristup dobiva partner po restoranu, uz ključeve koje izdaje FoodApp.
@@ -98,7 +99,8 @@ Po defaultu šaljemo **samo `accepted`**. Ostale statuse uključujemo po dogovor
 | `pending` | narudžba je predana, čeka prihvat restorana | ❌ |
 | `rejected` | restoran je odbio narudžbu | ❌ |
 | `timed_out` | restoran nije odgovorio u roku, narudžba je istekla | ❌ |
-| `canceled` | prihvaćena narudžba je naknadno otkazana | ❌ |
+
+Push za status koji nije `accepted` ima isti oblik narudžbe (§5), uz razlike opisane u §5.1 (`accepted_at`, `fulfill_at`, `updated_at`, `rejected_at`, `reject_reason`). Push opisuje **događaj**: `pending` koji zbog ponavljanja stigne nakon `accepted` i dalje nosi `pending`, pa vrijedi pravilo iz §3.4 (najnoviji po `updated_at`).
 
 ### 4.1 Tko prihvaća narudžbu
 
@@ -208,9 +210,11 @@ Oblik je GloriaFood Accepted Orders v2. Novac je `number` s najviše dvije decim
 | `used_payment_methods` | array | `[payment]` |
 | `gateway_type` | string \| null | za `ONLINE`: pružatelj plaćanja; inače `null` |
 | `gateway_transaction_id` | string \| null | za `ONLINE`: ID transakcije kod pružatelja; inače `null` |
-| `accepted_at` | string | kada je narudžba prihvaćena |
-| `fulfill_at` | string | kada narudžba mora biti isporučena (dostava) ili spremna (preuzimanje) |
-| `updated_at` | string | zadnja promjena stanja |
+| `accepted_at` | string \| null | kada je narudžba prihvaćena; `null` za status koji nije `accepted` |
+| `fulfill_at` | string \| null | kada narudžba mora biti isporučena (dostava) ili spremna (preuzimanje); za `pending` termin zakazane narudžbe ili `null`, za `rejected` i `timed_out` `null` |
+| `updated_at` | string | zadnja promjena stanja: prihvat (`accepted`), predaja (`pending`), odbijanje (`rejected`), istek (`timed_out`) |
+| `rejected_at` | string \| null | samo u pushu statusa koji nije `accepted`: kada je narudžba odbijena; inače `null` |
+| `reject_reason` | string \| null | samo u pushu statusa koji nije `accepted`: kod razloga iz §4.2 za `rejected`; inače `null` |
 | `for_later` | boolean | `true` = zakazana narudžba (kupac je izabrao termin) |
 | `instructions` | string \| null | napomena kupca za narudžbu |
 | `restaurant_id` | integer | ID restorana (§9) |
