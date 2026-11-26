@@ -1,8 +1,8 @@
 # FoodApp Partner API — Accepted Orders v2 i Fetch Menu
 
-**Verzija dokumenta:** 1.6 (2026-11-14): Fetch Menu izdvojen u [fetch_menu/README.md](../fetch_menu/README.md) (§7)
-**Prethodna verzija:** 1.5 (2026-11-14): popust košarice (§5.2, §5.5): stavka `promo_cart`, polja `item_discount`, `cart_discount`, `cart_discount_rate`; `tax_list` na sniženom iznosu
-**Ranija verzija:** 1.4 (2026-11-14): push statusa `pending`, `rejected`, `timed_out` (§4, §5.1), polja `rejected_at` i `reject_reason`; `canceled` uklonjen iz §4
+**Verzija dokumenta:** 1.7 (2026-11-26): paket i popust po jelu (stavka `promo_item`, §5.6), popust na dostavu (§5.7), kod za popust (§5.8); polja stavke `id`, `parent_id` i `coupon` (§5.2); pravilo zbrajanja iznosa (§5.9)
+**Prethodna verzija:** 1.6 (2026-11-14): Fetch Menu izdvojen u [fetch_menu/README.md](../fetch_menu/README.md) (§7)
+**Ranija verzija:** 1.5 (2026-11-14): popust košarice (§5.2, §5.5): stavka `promo_cart`, polja `item_discount`, `cart_discount`, `cart_discount_rate`; `tax_list` na sniženom iznosu
 **Kompatibilnost:** GloriaFood Accepted Orders API v2 + Fetch Menu API v2
 **Namjena:** partnerski sustavi (call centar, POS, ERP) koji zaprimaju online narudžbe restorana s FoodApp platforme
 **Status:** u pripremi — specifikacija je konačna, endpointi se puštaju u rad po dogovoru s partnerom. Pristup dobiva partner po restoranu, uz ključeve koje izdaje FoodApp.
@@ -241,7 +241,7 @@ Oblik je GloriaFood Accepted Orders v2. Novac je `number` s najviše dvije decim
 | `tax_name` | string | `PDV` |
 | `tax_value` | number | ukupni porez sadržan u `total_price` (na sniženi iznos kad narudžba ima popust) |
 | `tax_list` | array | razrada poreza po stopi: `{ "type": "item" \| "delivery_fee", "value", "rate" }` |
-| `coupons` | array | primijenjene promocije |
+| `coupons` | array | ID-jevi akcija primijenjenih s kodom za popust (§5.8); `[]` kad kod nije upisan |
 | `items` | array | stavke (§5.2); **sve što utječe na cijenu je stavka** |
 
 Ostala GF v2 polja (`persons`, `client_id`, `client_order_count`, `table_number`, `ready`, `client_language`, `billing_details`, `reference`, `delivery_zone_name` i druga) postoje radi kompatibilnosti s fiksnim vrijednostima ili `null`. Ne oslanjajte se na njih.
@@ -250,21 +250,25 @@ Ostala GF v2 polja (`persons`, `client_id`, `client_order_count`, `table_number`
 
 | Polje | Tip | Opis |
 |---|---|---|
-| `type` | string | `item`, `delivery_fee` ili `promo_cart` (§5.5) |
-| `type_id` | integer \| null | za `item`: ID jela iz Fetch Menu (`item.id`); za `promo_cart`: ID akcije; `null` za `delivery_fee` i za jelo ili akciju koji su u međuvremenu obrisani |
-| `name` | string | naziv jela; za dostavu `DELIVERY_FEE`; za `promo_cart` naziv akcije |
+| `id` | integer | redni broj stavke u narudžbi, od 1, redom stavki u `items`; jedinstven unutar narudžbe, nije ID iz jelovnika |
+| `type` | string | `item`, `delivery_fee`, `promo_cart` (§5.5) ili `promo_item` (§5.6) |
+| `type_id` | integer \| null | za `item`: ID jela iz Fetch Menu (`item.id`); za `promo_cart` i `promo_item`: ID akcije; `null` za `delivery_fee` i za jelo ili akciju koji su u međuvremenu obrisani |
+| `name` | string | naziv jela; za dostavu `DELIVERY_FEE`; za `promo_cart` i `promo_item` naziv akcije |
 | `instructions` | string \| null | napomena kupca za jelo |
 | `quantity` | integer | |
-| `price` | number | jedinična cijena jela (s veličinom) |
-| `total_item_price` | number | ukupno za stavku, uključujući opcije i količinu, **bez popusta**; za `promo_cart` `0` |
-| `item_discount` | number | za `item` i `delivery_fee` `0`; za `promo_cart` ukupni iznos popusta |
-| `cart_discount` | number | za `item`: dio popusta košarice koji otpada na stavku; za `promo_cart`: ukupni iznos popusta s negativnim predznakom; za `delivery_fee` `0` |
-| `cart_discount_rate` | number | udio popusta u `sub_total_price`, na 5 decimala (npr. `0.1` za 10 %); isti na svim stavkama jela i na `promo_cart`, `0` na `delivery_fee` i bez popusta |
-| `parent_id` | integer \| null | `null` |
+| `price` | number | jedinična cijena jela (s veličinom); za dostavu naknada dostave; za `promo_cart` i `promo_item` `0` |
+| `total_item_price` | number | ukupno za stavku, uključujući opcije i količinu, **bez popusta**; za `promo_cart` `0`; za `promo_item` zbroj `total_item_price` njezinih stavki (§5.6) |
+| `item_discount` | number | za `item`: popust jela ili paketa koji otpada na stavku (§5.6); za `promo_item`: ukupni popust akcije; za `promo_cart`: ukupni iznos popusta košarice; za `delivery_fee`: popust na dostavu (§5.7); bez popusta `0` |
+| `cart_discount` | number | za `item`: dio popusta košarice koji otpada na stavku; za `promo_cart`: ukupni iznos popusta s negativnim predznakom; za `delivery_fee` i `promo_item` `0` |
+| `cart_discount_rate` | number | udio popusta košarice u `sub_total_price`, na 5 decimala (npr. `0.1` za 10 %); isti na svim stavkama jela i na `promo_cart`, `0` na `delivery_fee`, na `promo_item` i bez popusta košarice |
+| `parent_id` | integer \| null | na stavci jela koja pripada paketu ili popustu po jelu: `id` stavke `promo_item` (§5.6); inače `null` |
 | `kitchen_internal_name` | string \| null | `null` |
+| `coupon` | string \| null | na `promo_cart` i `promo_item`: kod za popust kako ga je kupac upisao (§5.8); inače `null` |
 | `options` | array | odabrane opcije (§5.3) |
 
-Dostava, kad se naplaćuje, dolazi kao jedna stavka `type: "delivery_fee"` i jedan redak u `tax_list` s `type: "delivery_fee"`.
+Dostava, kad se naplaćuje, dolazi kao jedna stavka `type: "delivery_fee"` i jedan redak u `tax_list` s `type: "delivery_fee"`. Popust na dostavu je u `item_discount` te stavke (§5.7).
+
+Redoslijed u `items`: stavke jela izvan akcija; zatim svaka akcija `promo_item` pa njezine stavke; zatim `promo_cart`; na kraju dostava. Veza stavke i akcije je `parent_id`, ne položaj u nizu.
 
 ### 5.3 Opcija (`items[].options[]`)
 
@@ -392,7 +396,7 @@ Dostava, kad se naplaćuje, dolazi kao jedna stavka `type: "delivery_fee"` i jed
 
 ### 5.5 Popust košarice (`promo_cart`)
 
-Restoran može imati akciju na košaricu (npr. 10 % za preuzimanje). Narudžba ima najviše jednu akciju. Kad je akcija primijenjena:
+Restoran može imati akciju na košaricu (npr. 10 % za preuzimanje). Narudžba ima najviše jednu akciju košarice, a uz nju nema paketa ni popusta po jelu (§5.6). Kad je akcija primijenjena:
 
 - u `items` dolazi jedna stavka `type: "promo_cart"`: `quantity` 1, `price` i `total_item_price` `0`, `item_discount` = iznos popusta, `cart_discount` = isti iznos s minusom, bez opcija; stoji iza stavki jela, a ispred dostave;
 - svaka stavka jela u `cart_discount` nosi svoj dio popusta; zbroj tih dijelova jednak je iznosu popusta (u cent);
@@ -400,7 +404,7 @@ Restoran može imati akciju na košaricu (npr. 10 % za preuzimanje). Narudžba i
 - `tax_list` i `tax_value` računaju se na sniženi iznos stavki;
 - `total_price` = `sub_total_price` - popust + dostava.
 
-Iznos za naplatu je uvijek `total_price`; ne računajte ga sami iz stavki. Bez akcije sva tri polja popusta su `0` i stavke `promo_cart` nema. `coupons` je uvijek `[]` (kuponi ne postoje).
+Iznos za naplatu je uvijek `total_price`; ne računajte ga sami iz stavki. Bez akcije sva tri polja popusta su `0` i stavke `promo_cart` nema.
 
 Primjer (preuzimanje, akcija 10 %; ID-jevi ilustrativni, skraćeno):
 
@@ -436,6 +440,128 @@ Primjer (preuzimanje, akcija 10 %; ID-jevi ilustrativni, skraćeno):
   ]
 }
 ```
+
+### 5.6 Paket i popust po jelu (`promo_item`)
+
+Restoran može imati **paket** (npr. „Pizza + druga pizza gratis", meni po fiksnoj cijeni) ili **popust po jelu** (npr. 30 % na deserte). Takva akcija u narudžbi dolazi kao jedna stavka `type: "promo_item"` i stavke jela koje joj pripadaju:
+
+- stavka `promo_item`: `type_id` = ID akcije, `name` = naziv akcije, `quantity` 1, `price` `0`, `total_item_price` = zbroj `total_item_price` njezinih stavki (bez popusta), `item_discount` = ukupni popust akcije, `cart_discount` i `cart_discount_rate` `0`, bez opcija;
+- stavke jela koje pripadaju akciji su obične stavke `type: "item"` s `parent_id` = `id` stavke `promo_item`; svaka u `item_discount` nosi svoj dio popusta, a zbroj tih dijelova jednak je `item_discount` stavke `promo_item` (u cent);
+- stavka jela koja je u paketu besplatna ima `item_discount` jednak `total_item_price` (ili manji, kad se opcije naplaćuju);
+- narudžba može imati više paketa; svaki je zasebna stavka `promo_item` sa svojim stavkama.
+
+**Stavku `promo_item` ne zbrajajte sa stavkama jela.** Ona je zaglavlje grupe: njezin `total_item_price` je zbroj stavki ispod nje, pa bi zbroj svih `total_item_price` u narudžbi paket brojao dvaput. `sub_total_price` je zbroj stavki tipa `item` (uključujući stavke paketa).
+
+Primjer (preuzimanje, paket „druga pizza gratis"; ID-jevi ilustrativni, skraćeno):
+
+```json
+{
+  "sub_total_price": 23.5,
+  "total_price": 11.5,
+  "tax_value": 1.32,
+  "tax_list": [{ "type": "item", "value": 1.32, "rate": 0.13 }],
+  "coupons": [],
+  "items": [
+    {
+      "id": 1,
+      "type": "promo_item",
+      "type_id": 57,
+      "name": "Pizza + druga gratis",
+      "quantity": 1,
+      "price": 0,
+      "total_item_price": 23.5,
+      "item_discount": 12.0,
+      "cart_discount": 0,
+      "cart_discount_rate": 0,
+      "parent_id": null,
+      "coupon": null,
+      "options": []
+    },
+    {
+      "id": 2,
+      "type": "item",
+      "type_id": 20117,
+      "name": "Pizza Margherita",
+      "quantity": 1,
+      "price": 10.0,
+      "total_item_price": 11.5,
+      "item_discount": 0,
+      "cart_discount": 0,
+      "cart_discount_rate": 0,
+      "parent_id": 1,
+      "coupon": null,
+      "options": [
+        { "type": "option", "type_id": 30210, "group_name": "Dodaci", "name": "Dodatni sir", "price": 1.5, "quantity": 1 }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "item",
+      "type_id": 20118,
+      "name": "Pizza Mješana",
+      "quantity": 1,
+      "price": 12.0,
+      "total_item_price": 12.0,
+      "item_discount": 12.0,
+      "cart_discount": 0,
+      "cart_discount_rate": 0,
+      "parent_id": 1,
+      "coupon": null,
+      "options": [
+        { "type": "size", "type_id": 30052, "group_name": "Veličina", "name": "Mala", "price": 0, "quantity": 1 }
+      ]
+    }
+  ]
+}
+```
+
+### 5.7 Popust na dostavu
+
+Akcija može sniziti dostavu (npr. besplatna dostava iznad 40 EUR). Tada:
+
+- stavka `delivery_fee` i dalje nosi punu naknadu u `price` i `total_item_price`, a popust u `item_discount`;
+- potpuno besplatna dostava i dalje dolazi kao stavka `delivery_fee`, s `item_discount` jednakim `price`;
+- redak `tax_list` s `type: "delivery_fee"` računa se na sniženu naknadu (`0` kad je dostava besplatna).
+
+Dostava se kupcu naplaćuje kao `price` - `item_discount` te stavke. Popust na dostavu može doći uz bilo koju drugu akciju.
+
+```json
+{
+  "type": "delivery_fee",
+  "type_id": null,
+  "name": "DELIVERY_FEE",
+  "quantity": 1,
+  "price": 3.0,
+  "total_item_price": 3.0,
+  "item_discount": 3.0,
+  "cart_discount": 0,
+  "cart_discount_rate": 0,
+  "parent_id": null,
+  "coupon": null,
+  "options": []
+}
+```
+
+### 5.8 Kod za popust (kupon)
+
+Akcija može vrijediti samo uz kod koji kupac upiše pri narudžbi. Kad je takva akcija primijenjena:
+
+- njezina stavka (`promo_cart` ili `promo_item`) u `coupon` nosi kod kako ga je kupac upisao;
+- `coupons` na razini narudžbe sadrži ID te akcije (isti broj kao `type_id` njezine stavke);
+- popust na dostavu koji je primijenjen kodom nema vlastitu stavku akcije; njegov ID je u `coupons`, a iznos u `item_discount` stavke `delivery_fee` (§5.7).
+
+### 5.9 Zbrajanje iznosa
+
+Iznos za naplatu je uvijek `total_price`. Ako ga ipak provjeravate iz stavki, vrijedi:
+
+- `sub_total_price` = zbroj `total_item_price` stavki tipa `item`;
+- popust jela i paketa = zbroj `item_discount` stavki tipa `item` (jednak zbroju `item_discount` stavki `promo_item`);
+- popust košarice = zbroj `cart_discount` stavki tipa `item` (jednak `item_discount` stavke `promo_cart`);
+- `total_price` = `sub_total_price` - popust jela i paketa - popust košarice + `price` dostave - `item_discount` dostave.
+
+Stavke `promo_item` i `promo_cart` su informativne: ne ulaze u zbroj, jer je njihov iznos već na stavkama jela.
+
+Narudžba bez ikakve akcije ima isti oblik kao u verziji 1.6, uz polja `id` i `coupon: null` na svakoj stavci.
 
 ---
 
@@ -504,6 +630,8 @@ Odgovor je GF Fetch Menu v2 oblik. Cijela specifikacija (polja, greške, primjer
 | Polje `restaurant_state` | ne postoji | postoji (dodatno, može se ignorirati) |
 | Izvorišna IP adresa pusha | GF infrastruktura | `178.105.33.38` |
 | Prihvat / odbijanje iz vašeg sustava | ne postoji | opcionalno, §4.2 |
+| `items[].id` | ID retka | redni broj stavke u narudžbi, od 1 (§5.2) |
+| Položaj `promo_item` u `items` | između stavki akcije | ispred svojih stavki; veza je `parent_id` (§5.6) |
 | Poll endpoint | `pos.globalfoodsoft.com/pos/order/pop` | `api.foodapp.hr/pos/order/pop` |
 | Fetch Menu endpoint | `pos.globalfoodsoft.com/pos/menu` | `api.foodapp.hr/pos/menu` |
 
